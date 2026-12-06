@@ -1,5 +1,9 @@
 # Gian Remote Changelog
 
+## [1.7.0] - 2026-12-06
+
+- Sync latest Gian Remote export from Gian-Dev (`2e021141`).
+
 ## [1.6.2] - 2026-11-25
 
 - Refresh Remote Web with multi-file uploads, paste and drop, upload progress and image previews.
