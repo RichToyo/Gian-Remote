@@ -10,9 +10,10 @@
 
 import { useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { RemoteSession } from '@gian/remote-protocol';
+import type { RemoteBot, RemoteSession } from '@gian/remote-protocol';
 import type { EffectiveCapabilities } from '@gian/remote-protocol';
-import { AutoTranslationChip, isNativeImageMime } from '@gian/chat-ui';
+import { ChevronDown, ShieldPlus } from 'lucide-react';
+import { AutoTranslationChip, ICON_SIZE_SMALL, isNativeImageMime } from '@gian/chat-ui';
 import { draftIsEmpty, emptyDraft, mutationsEnabled } from '../controller/types.js';
 import type { DraftState, DraftUpload, RemoteUiActions } from '../controller/types.js';
 import { translationUiFor } from '../controller/translation.js';
@@ -481,18 +482,12 @@ function modeLabelKey(proxy: string, value: string): string {
   return APPROVAL_MODES[proxy]?.find(mode => mode.id === value)?.labelKey ?? 'chat.mode.ask';
 }
 
-function ShieldIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-         strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-      <path d="M9 12h6" />
-      <path d="M12 9v6" />
-    </svg>
-  );
-}
-
-export function Composer({ session }: { session: RemoteSession }) {
+export function Composer({ session, bot = null }: {
+  session: RemoteSession;
+  /** A bot's conversation: messages go to the bot whatever it is doing
+   *  (never "queued"), and there is no send translation. */
+  bot?: RemoteBot | null;
+}) {
   const t = useT();
   const state = useRemoteState();
   const actions = useRemoteActions();
@@ -528,7 +523,8 @@ export function Composer({ session }: { session: RemoteSession }) {
   const contextLabel = contextPercent === null ? t('chat.context.pending')
     : t('chat.context.usage', { percent: String(contextPercent), used: session.context_tokens_used!.toLocaleString('en'),
       capacity: session.context_window_tokens!.toLocaleString('en') });
-  const translation = translationUiFor(state.translations, session.id);
+  const translationState = translationUiFor(state.translations, session.id);
+  const translation = bot ? { ...translationState, supported: false } : translationState;
   const translationSaving = Object.values(state.mutations).some(
     (mutation) => mutation.label === 'translation.set_auto' && mutation.phase === 'pending',
   );
@@ -541,9 +537,11 @@ export function Composer({ session }: { session: RemoteSession }) {
 
   const placeholder = !online
     ? t('chat.placeholder.offline')
-    : running
-      ? t('chat.placeholder.busy')
-      : t('chat.placeholder.idle');
+    : bot
+      ? t('bots.placeholder', { name: bot.name })
+      : running
+        ? t('chat.placeholder.busy')
+        : t('chat.placeholder.idle');
 
   return (
     <div
@@ -612,7 +610,7 @@ export function Composer({ session }: { session: RemoteSession }) {
             onClick={() => toggleSheet(mode === 'narrow' ? 'root' : 'model')}
           >
             <ProxyLogo proxy={session.agent.proxy} name={session.agent.name} size={14} />
-            {mode !== 'narrow' && <><span className="name">{model}</span><span className="caret">▾</span></>}
+            {mode !== 'narrow' && <><span className="name">{model}</span><ChevronDown className="caret" size={ICON_SIZE_SMALL} aria-hidden /></>}
           </button>
           <span className="rw-context-usage" tabIndex={0} role="img" aria-label={contextLabel} title={contextLabel}
             style={{ background: `conic-gradient(var(--accent) ${(contextPercent ?? 0) * 3.6}deg, var(--accent-soft) 0)` }} />
@@ -628,7 +626,7 @@ export function Composer({ session }: { session: RemoteSession }) {
                 onClick={() => toggleSheet('thinking')}
               >
                 <span className="name">{effort}</span>
-                <span className="caret">▾</span>
+                <ChevronDown className="caret" size={ICON_SIZE_SMALL} aria-hidden />
               </button>
               {session.agent.proxy === 'codex' && (
                 <>
@@ -672,7 +670,7 @@ export function Composer({ session }: { session: RemoteSession }) {
               disabled={!online}
               onClick={() => setApprovalOpen(v => !v)}
             >
-              <ShieldIcon />
+              <ShieldPlus aria-hidden />
               {mode !== 'narrow' && <span className="name">{t(modeLabelKey(session.agent.proxy, approvalValue))}</span>}
             </button>
           )}
@@ -680,15 +678,15 @@ export function Composer({ session }: { session: RemoteSession }) {
           <button
             type="button"
             className={`composer-act primary${isStop ? ' danger' : ''}`}
-            title={isStop ? t('chat.stop.title') : t(running ? 'chat.send.title.busy' : 'chat.send.title')}
-            aria-label={isStop ? t('chat.stop.title') : t(running ? 'chat.send.title.busy' : 'chat.send.title')}
+            title={isStop ? t('chat.stop.title') : t(running && !bot ? 'chat.send.title.busy' : 'chat.send.title')}
+            aria-label={isStop ? t('chat.stop.title') : t(running && !bot ? 'chat.send.title.busy' : 'chat.send.title')}
             disabled={!online || !primaryCapable || sendPending || (!isStop && (empty || uploading))}
             onClick={() => {
               if (isStop) actions.stopSession(session.id);
               else actions.sendDraft(session.id);
             }}
           >
-            <Icon name={isStop ? 'stop' : 'send'} size={13} />
+            <Icon name={isStop ? 'stop' : 'send'} />
           </button>
         </div>
         {translation.supported && translation.error && (

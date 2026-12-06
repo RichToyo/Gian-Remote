@@ -17,7 +17,6 @@ import { FRAME_OPACITY_MAX, FRAME_OPACITY_MIN, SYSTEM_LIGHT_THEMES } from './mod
 import { isSessionProxyBinding, isSessionRuntimeProfile } from './session-proxy-binding.js';
 import { normalizeBrowserElementCapture } from './browser-context.js';
 import { normalizeComposerDocument } from './context.js';
-import type { ListNativeSessionsResponse, NativeSession } from './native.js';
 import { isInboxSyncSnapshot } from './inbox.js';
 import {
   isAttentionControlMessage,
@@ -146,6 +145,8 @@ export function isSession(value: unknown): value is Session {
     && isOptional(value, 'workspace_order', isNullableNumber)
     && isOptional(value, 'task_order', isNullableNumber)
     && isZeroOrOne(value.unread)
+    && isOptional(value, 'later_at', isNullableString)
+    && isOptional(value, 'later_remind_at', isNullableString)
     && isNullableString(value.worktree_path)
     && isOptional(value, 'detected_worktree_path', isNullableString)
     && isOptional(value, 'detected_worktree_source', item => (
@@ -403,27 +404,6 @@ export function isStateSyncMessage(value: unknown): value is StateSyncMessage {
     && isOptional(value, 'inbox', isInboxSyncSnapshot);
 }
 
-/** Runtime contract for a native CLI session returned by the Host REST API. */
-export function isNativeSession(value: unknown): value is NativeSession {
-  if (!isRecord(value)) return false;
-  return isString(value.id)
-    && isProxyPluginId(value.executor)
-    && isString(value.filePath)
-    && isString(value.cwd)
-    && isString(value.updatedAt)
-    && isFiniteNumber(value.fileSize)
-    && isFiniteNumber(value.turnCount)
-    && isString(value.firstUserMessage)
-    && isOptional(value, 'gitBranch', isString)
-    && isOptional(value, 'adoptedBy', candidate => isRecord(candidate)
-      && isString(candidate.gianSessionId)
-      && isNullableString(candidate.gianSessionName));
-}
-
-export function isListNativeSessionsResponse(value: unknown): value is ListNativeSessionsResponse {
-  return isRecord(value) && isArrayOf(value.sessions, isNativeSession);
-}
-
 export class RuntimeContractError extends TypeError {
   readonly contract: string;
 
@@ -457,10 +437,6 @@ export function parseStateSyncMessage(value: unknown): StateSyncMessage {
 
 export function parseSideChatInfo(value: unknown): SideChatInfo {
   return parseContract(value, 'SideChatInfo', isSideChatPublicSnapshot);
-}
-
-export function parseListNativeSessionsResponse(value: unknown): ListNativeSessionsResponse {
-  return parseContract(value, 'ListNativeSessionsResponse', isListNativeSessionsResponse);
 }
 
 /** Attention socket frames. Rejects transcript and Inbox bodies. */

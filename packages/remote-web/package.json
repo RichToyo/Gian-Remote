@@ -11,8 +11,9 @@
   },
   "dependencies": {
     "@gian/chat-ui": "workspace:*",
-    "@gian/remote-protocol": "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.6.0/gian-remote-protocol-1.6.0.tgz",
+    "@gian/remote-protocol": "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.7.0/gian-remote-protocol-1.7.0.tgz",
     "@gian/shared": "workspace:*",
+    "lucide-react": "^1.87.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^4.3.6"
