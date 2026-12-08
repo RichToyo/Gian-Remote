@@ -1,5 +1,11 @@
 # Gian Remote Changelog
 
+## [1.8.0] - 2026-12-08
+
+- Read a paired bot's channel and threads from Remote Web, including job cards and questions.
+- Create and manage paired bots, review activity and workers, and manage settings, memory and connectors.
+- These screens negotiate the capabilities offered by Gian 0.7.3 using Remote Protocol 1.8.0.
+
 ## [1.7.0] - 2026-12-06
 
 - Sync latest Gian Remote export from Gian-Dev (`2e021141`).

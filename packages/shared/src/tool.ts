@@ -1,3 +1,4 @@
+import { reactionEmojiSchema, type ChannelReaction, type ChannelPage, type ThreadPage } from './bot-channel.js';
 import type {
   ApprovalCategory,
   ApprovalMode,
@@ -38,7 +39,6 @@ export const GIAN_TOOL_METHODS = [
   'queue.remove',
   'queue.clear',
   'queue.send_now',
-  'worktree.create_and_bind',
   'browser.tabs',
   'browser.open',
   'browser.snapshot',
@@ -57,10 +57,16 @@ export const GIAN_TOOL_METHODS = [
   'pa.status',
   'pa.delegate',
   'pa.progress',
+  'pa.connectors.list',
+  'pa.connectors.create',
+  'pa.connectors.rotate',
+  'pa.connectors.revoke',
   'pa.deadline',
   'pa.finish',
   'pa.work',
   'pa.ask',
+  'pa.channel.read',
+  'pa.channel.react',
   'pa.search',
   'schedule.preview',
   'schedule.create',
@@ -90,7 +96,6 @@ export const GIAN_TOOL_MUTATION_METHODS = [
   'queue.remove',
   'queue.clear',
   'queue.send_now',
-  'worktree.create_and_bind',
   'browser.open',
   'browser.click',
   'browser.fill',
@@ -101,10 +106,14 @@ export const GIAN_TOOL_MUTATION_METHODS = [
   'interaction.respond',
   'pa.delegate',
   'pa.progress',
+  'pa.connectors.create',
+  'pa.connectors.rotate',
+  'pa.connectors.revoke',
   'pa.deadline',
   'pa.finish',
   'pa.work',
   'pa.ask',
+  'pa.channel.react',
   'schedule.create',
   'schedule.update',
   'schedule.pause',
@@ -344,6 +353,10 @@ export interface GianToolMethodParams {
   'pa.delegate': GianPaRouteInput & { title: string; spec: string; reason: string; job_id?: string;
     /** The plan step (0-based index or its title) the Worker works on. */
     step?: number | string };
+  'pa.connectors.list': Record<string, never>;
+  'pa.connectors.create': { name: string; description?: string; wake?: boolean };
+  'pa.connectors.rotate': { binding_id: string };
+  'pa.connectors.revoke': { binding_id: string };
   'pa.deadline': { due_at: string; note: string; assignment_id?: string; job_id?: string };
   'pa.progress': { note: string };
   /** Without `job_id`, closes the bot's only open work item. */
@@ -355,6 +368,8 @@ export interface GianToolMethodParams {
   /** Searches the bot's own history: its conversation, its Workers'
    *  transcripts and its pre-0.7 job chats. */
   'pa.search': { query: string; limit?: number };
+  'pa.channel.read': { root_id?: string; cursor?: string; around?: string; limit?: number };
+  'pa.channel.react': { entry_id:string; emoji:ChannelReaction['emoji']; present:boolean };
   'session.get': { session_id: string };
   'session.read': {
     session_id: string;
@@ -407,7 +422,6 @@ export interface GianToolMethodParams {
   'queue.remove': { session_id: string; queue_id: string; expected_queue_revision?: string };
   'queue.clear': { session_id: string; expected_queue_revision?: string };
   'queue.send_now': { session_id: string; expected_queue_revision?: string };
-  'worktree.create_and_bind': { branch: string; base_ref?: string };
   'browser.tabs': Record<string, never>;
   'browser.open': { url: string; tab_id?: string; activate?: boolean };
   'browser.snapshot': { tab_id: string; max_nodes?: number };
@@ -479,7 +493,27 @@ export interface GianToolMethodParams {
   'schedule.archive': { schedule_id: string; expected_revision?: number };
 }
 
+export interface GianBotConnector {
+  managed: boolean;
+  send_command?: string;
+  id: string;
+  name: string;
+  description: string;
+  wake: boolean;
+  createdAt: number;
+  lastEventAt: number | null;
+  creatorBotId: string | null;
+}
+export interface GianConnectorSender {
+  binding: GianBotConnector;
+  send_command: string;
+  example: string;
+}
 export interface GianToolMethodData {
+  'pa.connectors.list': { bindings: GianBotConnector[] };
+  'pa.connectors.create': GianConnectorSender;
+  'pa.connectors.rotate': GianConnectorSender;
+  'pa.connectors.revoke': { revoked: boolean };
   'catalog.get_create_options': GianToolCreateOptions;
   'task.list': { tasks: Array<Task & { sessions?: Session[] }> };
   'task.get': { task: Task; sessions: Session[] };
@@ -505,15 +539,6 @@ export interface GianToolMethodData {
   'queue.remove': { removed: GianToolQueueEntry } & GianToolQueueReplacement;
   'queue.clear': { removed: GianToolQueueEntry[] } & GianToolQueueReplacement;
   'queue.send_now': GianToolSendQueuedNowReceipt;
-  'worktree.create_and_bind': {
-    session_id: string;
-    workspace_id: string;
-    working_tree_id: string;
-    path: string;
-    branch: string;
-    base_ref: string;
-    created: boolean;
-  };
   'browser.tabs': { revision: number; tabs: GianBrowserTabSnapshot[] };
   'browser.open': { tab: GianBrowserTabSnapshot };
   'browser.snapshot': {
@@ -550,6 +575,8 @@ export interface GianToolMethodData {
   'pa.finish': { job_id:string; status:'done' };
   'pa.work': { job_id:string; status:string };
   'pa.ask': { ask_id:string; status:string };
+  'pa.channel.read': ChannelPage | ThreadPage;
+  'pa.channel.react': {version:1;entryId:string;revision:number;reactions:ChannelReaction[]};
   'pa.search': { results: Array<{ session_id:string; scope:'bot'|'worker'|'history'; title:string; turn:number|null;
     role:string; excerpt:string; at:string }>; complete:boolean };
   /** Bot-level since 0.7: `job_id` is the only open work item, if exactly
@@ -748,6 +775,9 @@ function composerDocument(value: unknown, label: string): void {
   if (!Array.isArray(entry['segments'])) invalid(`${label}.segments must be an array`);
 }
 
+const TRIGGER_INVALID = 'params.trigger is invalid: use exactly {kind:"once", at} or {kind:"cron", expression} '
+  + 'or {kind:"interval", every_ms (300000 to 31536000000), anchor_at}, with RFC 3339 instants and no other fields';
+
 export function isGianToolMutation(method: GianToolMethod): method is GianToolMutationMethod {
   return MUTATIONS.has(method);
 }
@@ -781,7 +811,7 @@ export function validateGianToolParams<M extends GianToolMethod>(
       optionalString(input['description'], 'params.description', true);
       if (input['status'] !== undefined) enumValue(input['status'], TASK_STATUSES, 'params.status');
       optionalBoolean(input['pinned'], 'params.pinned');
-      if (Object.keys(input).length === 1) invalid('task.update requires a field to update');
+      if (Object.keys(input).length === 1) invalid('task.update requires at least one of name, description, status or pinned besides task_id');
       break;
     case 'session.list':
       exact(input, ['task_id', 'workspace_id', 'agent_id', 'proxy', 'status', 'archived', 'limit'], 'params');
@@ -817,7 +847,7 @@ export function validateGianToolParams<M extends GianToolMethod>(
       sessionConfig(input['config'], 'params.config');
       optionalString(input['expected_session_revision'], 'params.expected_session_revision');
       if (Object.keys(input).filter(key => key !== 'expected_session_revision').length === 1) {
-        invalid('session.update requires a field to update');
+        invalid('session.update requires name, config or both besides session_id');
       }
       break;
     case 'session.assign_task':
@@ -871,16 +901,6 @@ export function validateGianToolParams<M extends GianToolMethod>(
       exact(input, ['session_id', 'expected_queue_revision'], 'params'); requireId(input, 'session_id');
       optionalString(input['expected_queue_revision'], 'params.expected_queue_revision');
       break;
-    case 'worktree.create_and_bind': {
-      exact(input, ['branch', 'base_ref'], 'params');
-      const branch = string(input['branch'], 'params.branch');
-      if (branch.length > 200) invalid('params.branch must be at most 200 characters');
-      optionalString(input['base_ref'], 'params.base_ref');
-      if (typeof input['base_ref'] === 'string' && input['base_ref'].length > 200) {
-        invalid('params.base_ref must be at most 200 characters');
-      }
-      break;
-    }
     case 'pa.status':
     case 'browser.tabs':
       exact(input, [], 'params');
@@ -969,7 +989,7 @@ export function validateGianToolParams<M extends GianToolMethod>(
         }
       }
       if (input['decision'] === undefined && input['answers'] === undefined && input['native_option_id'] === undefined) {
-        invalid('interaction.respond requires a decision, answers, or native_option_id');
+        invalid('interaction.respond requires decision, answers or native_option_id, using the choices interaction.list advertises');
       }
       break;
     }
@@ -994,6 +1014,21 @@ export function validateGianToolParams<M extends GianToolMethod>(
       if (input['deadline_at'] !== undefined) paInstant(input['deadline_at']);
       break;
     }
+    case 'pa.connectors.list':
+      exact(input, [], 'params');
+      break;
+    case 'pa.connectors.create':
+      exact(input, ['name', 'description', 'wake'], 'params');
+      if (string(input['name'], 'params.name').length > 120) invalid('Connector name exceeds 120 characters');
+      if (input['description'] !== undefined && string(input['description'], 'params.description').length > 512)
+        invalid('Connector description exceeds 512 characters');
+      optionalBoolean(input['wake'], 'params.wake');
+      break;
+    case 'pa.connectors.rotate':
+    case 'pa.connectors.revoke':
+      exact(input, ['binding_id'], 'params');
+      requireId(input, 'binding_id');
+      break;
     case 'pa.deadline':
       exact(input, ['due_at','note','assignment_id','job_id'], 'params');
       paInstant(input['due_at']);
@@ -1016,6 +1051,17 @@ export function validateGianToolParams<M extends GianToolMethod>(
       if (string(input['title'], 'params.title').length > 240) invalid('PA work title is too long');
       if (input['goal'] !== undefined && string(input['goal'], 'params.goal').length > 8000) invalid('PA work goal is too long');
       break;
+    case 'pa.channel.read':
+      exact(input,['root_id','cursor','around','limit'],'params');
+      for (const k of ['root_id','cursor','around']) optionalString(input[k],'params.'+k);
+      if (input.cursor && input.around) invalid('Use one channel page position');
+      if (input.limit !== undefined) finiteInteger(input.limit,'params.limit',1,100);
+      break;
+    case 'pa.channel.react':
+      exact(input,['entry_id','emoji','present'],'params');
+      string(input.entry_id,'params.entry_id');
+      if (typeof input.present !== 'boolean' || !reactionEmojiSchema.safeParse(input.emoji).success) invalid('Invalid channel reaction');
+      break;
     case 'pa.search':
       exact(input, ['query', 'limit'], 'params');
       if (string(input['query'], 'params.query').trim().length < 2 || (input['query'] as string).length > 200) invalid('params.query must be 2 to 200 characters');
@@ -1033,7 +1079,7 @@ export function validateGianToolParams<M extends GianToolMethod>(
       break;
     case 'schedule.preview': {
       exact(input, ['trigger', 'timezone', 'after', 'limit'], 'params');
-      isScheduleTrigger(input['trigger']) || invalid('params.trigger is invalid');
+      isScheduleTrigger(input['trigger']) || invalid(TRIGGER_INVALID);
       string(input['timezone'], 'params.timezone');
       optionalString(input['after'], 'params.after');
       if (input['limit'] !== undefined) finiteInteger(input['limit'], 'params.limit', 3, 10);
@@ -1043,7 +1089,7 @@ export function validateGianToolParams<M extends GianToolMethod>(
       exact(input, ['name', 'prompt', 'trigger', 'timezone', 'misfire_policy', 'confirmation_timeout_ms'], 'params');
       string(input['name'], 'params.name');
       string(input['prompt'], 'params.prompt');
-      isScheduleTrigger(input['trigger']) || invalid('params.trigger is invalid');
+      isScheduleTrigger(input['trigger']) || invalid(TRIGGER_INVALID);
       string(input['timezone'], 'params.timezone');
       if (input['misfire_policy'] !== undefined) {
         enumValue(input['misfire_policy'], new Set(['skip', 'run_once']), 'params.misfire_policy');
@@ -1073,12 +1119,12 @@ export function validateGianToolParams<M extends GianToolMethod>(
       finiteInteger(input['expected_revision'], 'params.expected_revision', 1, Number.MAX_SAFE_INTEGER);
       if (input['name'] !== undefined) string(input['name'], 'params.name');
       if (input['prompt'] !== undefined) string(input['prompt'], 'params.prompt');
-      if (input['trigger'] !== undefined) isScheduleTrigger(input['trigger']) || invalid('params.trigger is invalid');
+      if (input['trigger'] !== undefined) isScheduleTrigger(input['trigger']) || invalid(TRIGGER_INVALID);
       optionalString(input['timezone'], 'params.timezone');
       if (input['misfire_policy'] !== undefined) {
         enumValue(input['misfire_policy'], new Set(['skip', 'run_once']), 'params.misfire_policy');
       }
-      if (Object.keys(input).length === 2) invalid('schedule.update requires a field to update');
+      if (Object.keys(input).length === 2) invalid('schedule.update requires at least one of name, prompt, trigger, timezone or misfire_policy besides schedule_id and expected_revision');
       break;
     }
     case 'schedule.pause':

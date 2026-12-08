@@ -17,6 +17,7 @@ import type { MessageContextItem } from './context.js';
 import type { SideChatPublicSnapshot, SessionOrigin } from './sidechat.js';
 import type { SidechatCloseResult } from './operations.js';
 import type {
+  AttentionBadgeMessage,
   AttentionControlMessage,
   AttentionInboxRef,
   AttentionLookupMessage,
@@ -251,7 +252,7 @@ export interface WorkspaceGitUpdatedMessage {
   type: 'workspace:git-updated';
   workspace_id: string;
   /** Free-form reason — shown in dev console when debugging refresh storms. */
-  reason: 'fetch' | 'branch-created' | 'merge' | 'drop' | 'session-deleted' | 'worktree-detected' | 'worktree-created';
+  reason: 'fetch' | 'branch-created' | 'merge' | 'drop' | 'session-deleted' | 'worktree-detected';
 }
 
 /**
@@ -304,12 +305,18 @@ export interface TranslationUpdatedMessage {
   preferences_changed?: boolean;
 }
 
+export interface ConversationLinkTargetChangedMessage {
+  type: 'settings:conversation_link_target';
+  target: NonNullable<SystemConfig['conversation_link_target']>;
+}
+
 export type ServerToClientMessage =
   | AuthOkMessage
   | StateSyncMessage
   | EventMessage
   | AttentionMessage
   | AttentionControlMessage
+  | AttentionBadgeMessage
   | SessionUpdatedMessage
   | SessionHistoryRebuiltMessage
   | SessionCreatedMessage
@@ -336,6 +343,7 @@ export type ServerToClientMessage =
   | InboxChangedMessage
   | InboxInvalidatedMessage
   | RemoteEnvironmentsMessage
+  | ConversationLinkTargetChangedMessage
   | TranslationUpdatedMessage
   | PaChangedMessage
   | EventsSubscribedMessage

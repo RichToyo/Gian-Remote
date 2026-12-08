@@ -2741,24 +2741,24 @@ describe('Remote Web directory and attachments', () => {
     return request;
   }
 
-  it('opts into the directory in hello and loads the Tasks view after the snapshot, page by page', async () => {
+  it('opts into the directory in hello and loads the conversations by repository after the snapshot, page by page', async () => {
     let helloOptions: unknown;
     const { relays, createRelay } = directoryRelays();
     const { controller } = await pairedController({ createRelay: input => { helloOptions = (input as { hello?: unknown }).hello; return createRelay(input); } });
     try {
       controller.actions.challengeLogin(hostId);
       await viWait(async () => controller.state.connection.kind === 'online');
-      expect(helloOptions).toEqual({ sessionDirectoryV1: true, botsV1: true });
+      expect(helloOptions).toEqual({ sessionDirectoryV1: true, botsV1: true, botManagementV1: true });
       expect(controller.state.directory?.supported).toBe(true);
       await answer(relays[0]!, 'state.refresh', sampleSnapshot(hostId, 'Office'));
       const first = entry(generateCanonicalId());
       const second = entry(generateCanonicalId());
-      const request = await answer(relays[0]!, 'directory.list', page('tasks', [first], 'cursor-2'));
-      expect(request.params).toMatchObject({ view: 'tasks', limit: 64 });
-      const next = await answer(relays[0]!, 'directory.list', page('tasks', [second], null), 1);
-      expect(next.params).toMatchObject({ view: 'tasks', cursor: 'cursor-2' });
-      await viWait(async () => controller.state.directory?.lists.tasks.status === 'complete');
-      expect(controller.state.directory?.lists.tasks.entries.map(item => item.id)).toEqual([first.id, second.id]);
+      const request = await answer(relays[0]!, 'directory.list', page('repos', [first], 'cursor-2'));
+      expect(request.params).toMatchObject({ view: 'repos', limit: 64 });
+      const next = await answer(relays[0]!, 'directory.list', page('repos', [second], null), 1);
+      expect(next.params).toMatchObject({ view: 'repos', cursor: 'cursor-2' });
+      await viWait(async () => controller.state.directory?.lists.repos.status === 'complete');
+      expect(controller.state.directory?.lists.repos.entries.map(item => item.id)).toEqual([first.id, second.id]);
     } finally { controller.close(); }
   });
 
@@ -2766,13 +2766,13 @@ describe('Remote Web directory and attachments', () => {
     const { controller, relays } = await connected();
     try {
       await answer(relays[0]!, 'state.refresh', sampleSnapshot(hostId, 'Office'));
-      await answer(relays[0]!, 'directory.list', page('tasks', [], 'stale'), 0);
-      await answer(relays[0]!, 'directory.list', page('tasks', [], null, 'cursor_invalid'), 1);
+      await answer(relays[0]!, 'directory.list', page('repos', [], 'stale'), 0);
+      await answer(relays[0]!, 'directory.list', page('repos', [], null, 'cursor_invalid'), 1);
       const fresh = entry(generateCanonicalId());
-      const restart = await answer(relays[0]!, 'directory.list', page('tasks', [fresh], null), 2);
+      const restart = await answer(relays[0]!, 'directory.list', page('repos', [fresh], null), 2);
       expect((restart.params as { cursor?: string }).cursor).toBeUndefined();
-      await viWait(async () => controller.state.directory?.lists.tasks.status === 'complete');
-      expect(controller.state.directory?.lists.tasks.entries.map(item => item.id)).toEqual([fresh.id]);
+      await viWait(async () => controller.state.directory?.lists.repos.status === 'complete');
+      expect(controller.state.directory?.lists.repos.entries.map(item => item.id)).toEqual([fresh.id]);
     } finally { controller.close(); }
   });
 
@@ -2781,7 +2781,7 @@ describe('Remote Web directory and attachments', () => {
     const { controller, relays } = await connected();
     try {
       await answer(relays[0]!, 'state.refresh', sampleSnapshot(hostId, 'Office'));
-      await answer(relays[0]!, 'directory.list', page('tasks', [], null));
+      await answer(relays[0]!, 'directory.list', page('repos', [], null));
       for (let index = 0; index < 20; index += 1) {
         await relays[0]!.emit({ type: 'directory.changed', version: 1, host_generation: generateCanonicalId(), revision: `r${index}` });
       }
@@ -2795,8 +2795,8 @@ describe('Remote Web directory and attachments', () => {
     try {
       await answer(relays[0]!, 'state.refresh', sampleSnapshot(hostId, 'Office'));
       const outside = entry(generateCanonicalId(), { name: 'Outside any Task' });
-      await answer(relays[0]!, 'directory.list', page('tasks', [outside], null));
-      await viWait(async () => controller.state.directory?.lists.tasks.status === 'complete');
+      await answer(relays[0]!, 'directory.list', page('repos', [outside], null));
+      await viWait(async () => controller.state.directory?.lists.repos.status === 'complete');
       controller.actions.selectSession(outside.id);
       expect(controller.state.view).toEqual({ kind: 'chat', sessionId: outside.id });
       expect(controller.state.directory?.opening).toBe(outside.id);
@@ -2845,15 +2845,15 @@ describe('Remote Web directory and attachments', () => {
     try {
       await answer(relays[0]!, 'state.refresh', sampleSnapshot(hostId, 'Office'));
       const gone = entry(generateCanonicalId());
-      await answer(relays[0]!, 'directory.list', page('tasks', [gone], null));
-      await viWait(async () => controller.state.directory?.lists.tasks.status === 'complete');
+      await answer(relays[0]!, 'directory.list', page('repos', [gone], null));
+      await viWait(async () => controller.state.directory?.lists.repos.status === 'complete');
       controller.actions.selectSession(gone.id);
       await viWait(async () => relays[0]!.sent.some(message => message.method === 'session.subscribe'));
       const request = relays[0]!.sent.find(message => message.method === 'session.subscribe')!;
       await relays[0]!.emit({ type: 'command.result', command_id: String(request.command_id), ok: false,
         error: { code: 'REMOTE_CAPABILITY_DENIED', message: 'conversation is not available to this device' } });
       await viWait(async () => controller.state.view.kind === 'empty');
-      expect(controller.state.directory?.lists.tasks.entries).toEqual([]);
+      expect(controller.state.directory?.lists.repos.entries).toEqual([]);
     } finally { controller.close(); }
   });
 
@@ -2879,8 +2879,8 @@ describe('Remote Web directory and attachments', () => {
       await answer(relays[0]!, 'state.refresh', sampleSnapshot(hostId, 'Office'));
       const first = entry(generateCanonicalId());
       const second = entry(generateCanonicalId());
-      await answer(relays[0]!, 'directory.list', page('tasks', [first, second], null));
-      await viWait(async () => controller.state.directory?.lists.tasks.status === 'complete');
+      await answer(relays[0]!, 'directory.list', page('repos', [first, second], null));
+      await viWait(async () => controller.state.directory?.lists.repos.status === 'complete');
       controller.actions.selectSession(first.id);
       controller.actions.selectSession(second.id);
       const subscribes = () => relays[0]!.sent.filter(message => message.method === 'session.subscribe');
@@ -3076,10 +3076,10 @@ describe('Remote Web bots (wire.bots_v1)', () => {
     return { version: 1, bot: bot(), working: false, last_seen_at: null, pending: [], asks: [], tasks: [], workers: [], notes: [], ...partial };
   }
 
-  async function connected(capabilities = ['wire.session_directory_v1', 'wire.bots_v1']) {
+  async function connected(capabilities = ['wire.session_directory_v1', 'wire.bots_v1'], botChannelV1 = false) {
     const relays: FakeRelay[] = [];
     let hello: unknown;
-    const paired = await pairedController({ createRelay: (input: DeviceRelayClientOptions) => {
+    const paired = await pairedController({ botChannelV1, createRelay: (input: DeviceRelayClientOptions) => {
       hello = (input as { hello?: unknown }).hello;
       const relay = new FakeRelay(input);
       relay.negotiatedCapabilities = capabilities;
@@ -3112,12 +3112,51 @@ describe('Remote Web bots (wire.bots_v1)', () => {
   it('lists bots after the snapshot when the Host negotiated bots with the directory', async () => {
     const { controller, relays, hello } = await connected();
     try {
-      expect(hello).toEqual({ sessionDirectoryV1: true, botsV1: true });
+      expect(hello).toEqual({ sessionDirectoryV1: true, botsV1: true, botManagementV1: true });
       expect(controller.state.bots?.supported).toBe(true);
       await answer(relays[0]!, 'state.refresh', { ...sampleSnapshot(hostId, 'Office'), sessions: [{ ...remoteSession(botSession), name: 'Release bot' }] });
       await answer(relays[0]!, 'bots.list', { version: 1, enabled: true, revision: 'g:1', bots: [bot({ state: 'working' })] });
       await viWait(async () => controller.state.bots?.status === 'ready');
       expect(controller.state.bots?.bots.map(item => item.name)).toEqual(['Release bot']);
+    } finally { controller.close(); }
+  });
+
+  it('requests channel and thread pages only with an opted-in client and a negotiated Host', async () => {
+    const capabilities=['wire.session_directory_v1','wire.bots_v1','wire.bot_channel_v1'];
+    for (const [optIn,features] of [[false,capabilities],[true,capabilities.slice(0,2)]] as const) {
+      const {controller,relays}=await connected(features,optIn);
+      try {
+        expect(controller.state.bots?.channel).toBe(false);
+        await expect(controller.actions.botChannel!(botId)).rejects.toThrow();
+        expect(relays[0]!.sent.some(m=>m.method==='bots.channel')).toBe(false);
+      } finally {controller.close();}
+    }
+    const {controller,relays,hello}=await connected(capabilities,true);
+    try {
+      expect(hello).toMatchObject({botChannelV1:true});
+      const relay=relays[0]!;
+      const page={version:1,bot_id:botId,epoch:generateCanonicalId(),revision:1,next_cursor:null,newer_cursor:null,items:[]};
+      const read=controller.actions.botChannel!(botId,{limit:4});
+      const command=await answer(relay,'bots.channel',page);
+      expect(command.params).toEqual({bot_id:botId,limit:4});
+      expect(await read).toEqual(page);
+      const root={id:generateCanonicalId(),seq:1,created_at:1,text:'Owner',kind:'message',author:'owner',reply_count:0,new_count:0,question_count:0};
+      const thread=controller.actions.botThread!(botId,root.id);
+      await answer(relay,'bots.thread',{...page,root});
+      expect((await thread).root.id).toBe(root.id);
+    } finally { controller.close(); }
+  });
+
+  it('uses the bot settings command for model edits on a management-capable Host', async () => {
+    const { controller, relays } = await connected(['wire.session_directory_v1', 'wire.bots_v1', 'wire.bot_management_v1']);
+    try {
+      const session = remoteSession(botSession);
+      await answer(relays[0]!, 'state.refresh', { ...sampleSnapshot(hostId, 'Office'), sessions: [session] });
+      await answer(relays[0]!, 'bots.list', { version: 1, enabled: true, revision: 'g:1', bots: [bot()] });
+      await viWait(async () => controller.state.bots?.status === 'ready');
+      controller.actions.updateSessionConfig(botSession, { model: 'fixture-model' });
+      const request = await answer(relays[0]!, 'bots.update', { bot_id: botId, conversation_ready: true });
+      expect(request.params).toEqual({ bot_id: botId, conversation: { id: botSession, revision: session.revision }, model_id: 'fixture-model' });
     } finally { controller.close(); }
   });
 
@@ -3360,6 +3399,7 @@ function remoteSession(id: string) {
 }
 
 async function pairedController(options: {
+  botChannelV1?: boolean;
   beforeGet?: () => Promise<void>;
   hostSelection?: import('../src/host-selection.js').HostSelectionStore;
   pairingHost?: string;
@@ -3497,6 +3537,7 @@ async function pairedController(options: {
     fetchFn: options.identityFetch ?? serverIdentityFetch,
     autoRestore: options.autoRestore ?? false,
     createRelay: options.createRelay,
+    botChannelV1: options.botChannelV1,
     readStallMs: options.readStallMs,
     readTimeoutMs: options.readTimeoutMs,
     reconnectBaseMs: options.reconnectBaseMs,

@@ -28,6 +28,7 @@ export interface PaTaskPlan {
 }
 
 export interface PaTaskSummary {
+  focus?: Extract<import('./bot-channel.js').ChannelFocus, { kind: 'job' }>;
   /** The work item id. */
   id: string;
   botId: string;
@@ -204,6 +205,9 @@ export interface PaTaskDetail {
 
 /** Something the bot passed to the owner. */
 export interface PaNeedsYouItem {
+  response?: import('./bot-channel.js').QuestionResponse;
+  /** Present on channel-capable bot views. */
+  focus?: import('./bot-channel.js').ChannelFocus;
   /** `ask`: a Needs-you question (answer with
    *  `POST /api/pa/bots/:id/asks/:askId/answer`). `approval`: the bot's own
    *  Agent asks for a permission (answer in its conversation). */
@@ -251,4 +255,19 @@ export interface PaBotActivityView {
   memoryUpdatedAt: number | null;
   /** Context of the bot's current native session, as the Agent reports it. */
   context: { used: number; window: number | null; updatedAt: number | null } | null;
+}
+
+/** Whether an Agent can run bots. A bot's conversation needs the Gian tools
+ *  (pa.routes, pa.delegate and the others), and the Host gives them only to
+ *  an Agent whose Proxy says it can reach them. `unknown`: Gian could not
+ *  check yet (for example the Agent is not ready); it never means `no`. */
+export type BotAgentSupport = 'yes' | 'no' | 'unknown';
+
+/** An Agent a bot can be created on (`GET /api/pa/bots`, `agents`). */
+export interface BotAgentOption {
+  id: string;
+  name: string;
+  canRunBots: BotAgentSupport;
+  /** Why the Agent can't run bots, in plain words. Only with `no`. */
+  reason?: string;
 }
