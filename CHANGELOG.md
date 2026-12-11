@@ -1,5 +1,11 @@
 # Gian Remote Changelog
 
+## [1.10.0] - 2026-12-11
+
+- Consume the separately published Remote Protocol 1.10.0 package, adding the opt-in `wire.remote_channel_member_v1` capability and `allow_external_channels` bot settings offered by Gian 0.7.7.
+- Align Markdown rendering and 17.5px transcript typography across Remote Web Channels, Threads, and Bot conversation views.
+- Sync shared attention, bot cost, conversation, and IM contract updates from Gian 0.7.7.
+
 ## [1.9.0] - 2026-12-09
 
 - Browse authorized bot conversation directories, histories, threads and followed-thread activity through the new `wire.channels_v1` capability offered by Gian 0.7.4.

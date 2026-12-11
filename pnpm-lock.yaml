@@ -124,8 +124,8 @@ importers:
   packages/remote-server:
     dependencies:
       '@gian/remote-protocol':
-        specifier: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.9.0/gian-remote-protocol-1.9.0.tgz"
-        version: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.9.0/gian-remote-protocol-1.9.0.tgz"
+        specifier: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.10.0/gian-remote-protocol-1.10.0.tgz"
+        version: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.10.0/gian-remote-protocol-1.10.0.tgz"
       '@hono/node-server':
         specifier: 1.19.15
         version: 1.19.15(hono@4.13.7)
@@ -158,8 +158,8 @@ importers:
         specifier: workspace:*
         version: link:../chat-ui
       '@gian/remote-protocol':
-        specifier: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.9.0/gian-remote-protocol-1.9.0.tgz"
-        version: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.9.0/gian-remote-protocol-1.9.0.tgz"
+        specifier: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.10.0/gian-remote-protocol-1.10.0.tgz"
+        version: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.10.0/gian-remote-protocol-1.10.0.tgz"
       '@gian/shared':
         specifier: workspace:*
         version: link:../shared
@@ -224,11 +224,11 @@ importers:
 
 packages:
 
-  "@gian/remote-protocol@https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.9.0/gian-remote-protocol-1.9.0.tgz":
+  "@gian/remote-protocol@https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.10.0/gian-remote-protocol-1.10.0.tgz":
     resolution:
-      integrity: "sha512-MD5LXz2kiCSGIUTRj7j1RL91T+AOvuT+yHJNGbTuk9VZt+akzou4++FBVElI2nbd7/Yc9Yo/m3P7oQEzRiNAgw=="
-      tarball: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.9.0/gian-remote-protocol-1.9.0.tgz"
-    version: "1.9.0"
+      integrity: "sha512-N8Yf/TomeACGdLVaF4ifVfQAckCJ7kw7X8YHRVbAFgFeAPS0Iym2i25iIR8UyKE/MegNEq9CtESsyvdJ7Am2Jg=="
+      tarball: "https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.10.0/gian-remote-protocol-1.10.0.tgz"
+    version: "1.10.0"
 
   '@adobe/css-tools@4.4.4':
     resolution: {integrity: sha512-Elp+iwUx5rN5+Y8xLt5/GRoG20WGoDCQ/1Fb+1LiGtvwbDavuSk0jhD/eZdckHAuzcDzccnkv+rEjyWfRx18gg==}
@@ -7967,7 +7967,7 @@ packages:
 
 snapshots:
 
-  "@gian/remote-protocol@https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.9.0/gian-remote-protocol-1.9.0.tgz":
+  "@gian/remote-protocol@https://github.com/RichToyo/Gian/releases/download/remote-protocol-v1.10.0/gian-remote-protocol-1.10.0.tgz":
     dependencies:
       "zod": "4.6.6"
 
